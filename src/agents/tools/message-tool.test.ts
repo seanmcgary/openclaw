@@ -46,6 +46,45 @@ describe("message tool agent routing", () => {
     expect(call?.agentId).toBe("alpha");
     expect(call?.sessionKey).toBeUndefined();
   });
+
+  it("uses agent defaultChannelAccountIds when accountId is omitted", async () => {
+    mocks.runMessageAction.mockClear();
+    mocks.runMessageAction.mockResolvedValue({
+      kind: "send",
+      action: "send",
+      channel: "discord",
+      handledBy: "plugin",
+      payload: {},
+      dryRun: true,
+    } satisfies MessageActionRunResult);
+
+    const tool = createMessageTool({
+      agentSessionKey: "agent:kevin:main",
+      config: {
+        agents: {
+          list: [
+            {
+              id: "kevin",
+              defaultChannelAccountIds: {
+                discord: "kevin-bot",
+              },
+            },
+          ],
+        },
+      } as never,
+    });
+
+    await tool.execute("1", {
+      action: "send",
+      channel: "discord",
+      target: "123",
+      message: "hi",
+    });
+
+    const call = mocks.runMessageAction.mock.calls[0]?.[0];
+    expect(call?.params?.accountId).toBe("kevin-bot");
+    expect(call?.defaultAccountId).toBe("kevin-bot");
+  });
 });
 
 describe("message tool path passthrough", () => {

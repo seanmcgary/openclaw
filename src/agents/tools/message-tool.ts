@@ -17,7 +17,7 @@ import { getToolResult, runMessageAction } from "../../infra/outbound/message-ac
 import { normalizeTargetForProvider } from "../../infra/outbound/target-normalization.js";
 import { normalizeAccountId } from "../../routing/session-key.js";
 import { normalizeMessageChannel } from "../../utils/message-channel.js";
-import { resolveSessionAgentId } from "../agent-scope.js";
+import { resolveAgentDefaultChannelAccountId, resolveSessionAgentId } from "../agent-scope.js";
 import { listChannelSupportedActions } from "../channel-tools.js";
 import { channelTargetSchema, channelTargetsSchema, stringEnum } from "../schema/typebox.js";
 import { jsonResult, readNumberParam, readStringParam } from "./common.js";
@@ -425,7 +425,18 @@ export function createMessageTool(options?: MessageToolOptions): AnyAgentTool {
         }
       }
 
-      const accountId = readStringParam(params, "accountId") ?? agentAccountId;
+      const agentId = options?.agentSessionKey
+        ? resolveSessionAgentId({ sessionKey: options.agentSessionKey, config: cfg })
+        : undefined;
+      const requestedChannel =
+        readStringParam(params, "channel") ?? options?.currentChannelProvider ?? undefined;
+      const defaultAgentChannelAccountId = resolveAgentDefaultChannelAccountId({
+        cfg,
+        agentId,
+        channel: requestedChannel,
+      });
+      const accountId =
+        readStringParam(params, "accountId") ?? agentAccountId ?? defaultAgentChannelAccountId;
       if (accountId) {
         params.accountId = accountId;
       }
@@ -464,9 +475,7 @@ export function createMessageTool(options?: MessageToolOptions): AnyAgentTool {
         defaultAccountId: accountId ?? undefined,
         gateway,
         toolContext,
-        agentId: options?.agentSessionKey
-          ? resolveSessionAgentId({ sessionKey: options.agentSessionKey, config: cfg })
-          : undefined,
+        agentId,
         sandboxRoot: options?.sandboxRoot,
         abortSignal: signal,
       });

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OpenClawConfig } from "../config/config.js";
 import {
   resolveAgentConfig,
+  resolveAgentDefaultChannelAccountId,
   resolveAgentDir,
   resolveAgentModelFallbacksOverride,
   resolveAgentModelPrimary,
@@ -50,6 +51,7 @@ describe("resolveAgentConfig", () => {
       workspace: "~/openclaw",
       agentDir: "~/.openclaw/agents/main",
       model: "anthropic/claude-opus-4",
+      defaultChannelAccountIds: undefined,
       identity: undefined,
       groupChat: undefined,
       subagents: undefined,
@@ -224,5 +226,35 @@ describe("resolveAgentConfig", () => {
 
     const agentDir = resolveAgentDir({} as OpenClawConfig, "main");
     expect(agentDir).toBe(path.join(path.resolve(home), ".openclaw", "agents", "main", "agent"));
+  });
+
+  it("resolves per-channel default account from agent config", () => {
+    const cfg: OpenClawConfig = {
+      agents: {
+        list: [
+          {
+            id: "kevin",
+            defaultChannelAccountIds: {
+              discord: "kevin-bot",
+            },
+          },
+        ],
+      },
+    };
+
+    expect(
+      resolveAgentDefaultChannelAccountId({
+        cfg,
+        agentId: "kevin",
+        channel: "discord",
+      }),
+    ).toBe("kevin-bot");
+    expect(
+      resolveAgentDefaultChannelAccountId({
+        cfg,
+        agentId: "kevin",
+        channel: "telegram",
+      }),
+    ).toBeUndefined();
   });
 });

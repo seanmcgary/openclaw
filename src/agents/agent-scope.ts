@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { OpenClawConfig } from "../config/config.js";
+import { normalizeChatChannelId } from "../channels/registry.js";
 import { resolveStateDir } from "../config/paths.js";
 import {
   DEFAULT_AGENT_ID,
@@ -19,6 +20,7 @@ type ResolvedAgentConfig = {
   agentDir?: string;
   model?: AgentEntry["model"];
   skills?: AgentEntry["skills"];
+  defaultChannelAccountIds?: AgentEntry["defaultChannelAccountIds"];
   memorySearch?: AgentEntry["memorySearch"];
   humanDelay?: AgentEntry["humanDelay"];
   heartbeat?: AgentEntry["heartbeat"];
@@ -113,6 +115,10 @@ export function resolveAgentConfig(
         ? entry.model
         : undefined,
     skills: Array.isArray(entry.skills) ? entry.skills : undefined,
+    defaultChannelAccountIds:
+      entry.defaultChannelAccountIds && typeof entry.defaultChannelAccountIds === "object"
+        ? entry.defaultChannelAccountIds
+        : undefined,
     memorySearch: entry.memorySearch,
     humanDelay: entry.humanDelay,
     heartbeat: entry.heartbeat,
@@ -122,6 +128,31 @@ export function resolveAgentConfig(
     sandbox: entry.sandbox,
     tools: entry.tools,
   };
+}
+
+export function resolveAgentDefaultChannelAccountId(params: {
+  cfg: OpenClawConfig;
+  agentId?: string | null;
+  channel?: string | null;
+}): string | undefined {
+  const agentId = params.agentId ? normalizeAgentId(params.agentId) : "";
+  if (!agentId) {
+    return undefined;
+  }
+  const channel = normalizeChatChannelId(params.channel);
+  if (!channel) {
+    return undefined;
+  }
+  const map = resolveAgentConfig(params.cfg, agentId)?.defaultChannelAccountIds;
+  if (!map || typeof map !== "object") {
+    return undefined;
+  }
+  const raw = map[channel];
+  if (typeof raw !== "string") {
+    return undefined;
+  }
+  const trimmed = raw.trim();
+  return trimmed || undefined;
 }
 
 export function resolveAgentSkillsFilter(
